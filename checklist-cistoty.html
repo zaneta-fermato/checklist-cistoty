@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Checklist čistoty — Fermato</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #1a7a52;
+    --green-light: #e8f5ee;
+    --green-mid: #2d9e6b;
+    --red: #c0392b;
+    --red-light: #fdecea;
+    --amber: #d4700a;
+    --amber-light: #fef3e2;
+    --bg: #f4f2ee;
+    --surface: #ffffff;
+    --surface2: #f9f8f5;
+    --border: #e2dfd8;
+    --text: #1c1a17;
+    --text2: #6b6760;
+    --text3: #9e9b96;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { font-size: 16px; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .screen { display: none; min-height: 100vh; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 20px 14px; position: sticky; top: 0; z-index: 10; }
+  .header-top { display: flex; align-items: center; gap: 12px; }
+  .back-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text2); font-size: 18px; flex-shrink: 0; }
+  .header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .header-sub { font-size: 13px; color: var(--text2); margin-top: 2px; padding-left: 48px; }
+  .progress-wrap { margin-top: 12px; }
+  .progress-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--green-mid); border-radius: 2px; transition: width 0.3s ease; }
+  .progress-label { font-size: 12px; color: var(--text3); margin-top: 5px; font-family: 'DM Mono', monospace; }
+
+  .home-body { flex: 1; padding: 28px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .home-logo { font-size: 13px; font-weight: 500; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+  .home-title { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; line-height: 1.2; margin-bottom: 8px; }
+  .home-date { font-size: 14px; color: var(--text2); margin-bottom: 20px; font-family: 'DM Mono', monospace; }
+
+  .input-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .input-label { font-size: 12px; font-weight: 500; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; }
+  .input-field { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 15px; font-family: 'DM Sans', sans-serif; background: var(--surface); color: var(--text); outline: none; transition: border-color 0.15s; }
+  .input-field:focus { border-color: var(--green-mid); }
+
+  .room-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .room-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: all 0.15s; }
+  .room-card:active { transform: scale(0.98); background: var(--surface2); }
+  .room-card-left { display: flex; flex-direction: column; gap: 3px; }
+  .room-card-name { font-size: 16px; font-weight: 600; }
+  .room-card-desc { font-size: 13px; color: var(--text2); }
+  .room-card-arrow { font-size: 20px; color: var(--text3); }
+  .room-card.done { border-color: var(--green-mid); }
+  .room-card.done .room-card-arrow { color: var(--green-mid); }
+  .done-badge { font-size: 11px; font-weight: 500; color: var(--green); background: var(--green-light); padding: 2px 8px; border-radius: 20px; display: inline-block; margin-top: 2px; }
+  .cache-badge { font-size: 11px; color: var(--amber); background: var(--amber-light); padding: 4px 10px; border-radius: 20px; display: inline-block; margin-top: 4px; }
+
+  .checklist-body { flex: 1; padding: 0 0 140px; overflow-y: auto; }
+  .section-header { padding: 20px 20px 8px; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+  .item-row { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; gap: 14px; transition: background 0.1s; }
+  .item-row:active { background: var(--surface2); }
+  .item-row.status-ok { background: #f0faf5; }
+  .item-row.status-nok { background: var(--red-light); }
+  .item-check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; font-size: 13px; }
+  .item-row.status-ok .item-check { background: var(--green-mid); border-color: var(--green-mid); color: #fff; }
+  .item-row.status-nok .item-check { background: var(--red); border-color: var(--red); color: #fff; }
+  .item-text-wrap { flex: 1; }
+  .item-text { font-size: 15px; line-height: 1.4; }
+  .item-row.status-ok .item-text { color: var(--text2); }
+  .item-status-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .st-btn { font-size: 12px; font-weight: 500; padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border); background: transparent; cursor: pointer; font-family: 'DM Sans', sans-serif; color: var(--text2); transition: all 0.15s; }
+  .st-btn.ok.active { background: var(--green-mid); border-color: var(--green-mid); color: #fff; }
+  .st-btn.nok.active { background: var(--red); border-color: var(--red); color: #fff; }
+
+  .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 12px 20px 28px; }
+  .note-toggle { font-size: 13px; color: var(--text2); margin-bottom: 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .note-area { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 14px; font-family: 'DM Sans', sans-serif; resize: none; background: var(--surface2); color: var(--text); margin-bottom: 10px; outline: none; display: none; }
+  .note-area.open { display: block; }
+  .submit-btn { width: 100%; padding: 15px; background: var(--green); border: none; border-radius: var(--radius); color: #fff; font-size: 16px; font-weight: 600; font-family: 'DM Sans', sans-serif; cursor: pointer; transition: background 0.15s; letter-spacing: -0.2px; }
+  .submit-btn:active { background: var(--green-mid); }
+  .submit-btn:disabled { background: var(--text3); cursor: not-allowed; }
+
+  .success-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 28px; text-align: center; gap: 16px; }
+  .success-icon { width: 72px; height: 72px; border-radius: 50%; background: var(--green-light); display: flex; align-items: center; justify-content: center; font-size: 32px; margin-bottom: 8px; }
+  .success-title { font-size: 22px; font-weight: 600; letter-spacing: -0.4px; }
+  .success-meta { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text3); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 16px; width: 100%; text-align: left; }
+  .nok-summary { background: var(--red-light); border: 1px solid #f5c6c2; border-radius: var(--radius-sm); padding: 12px 16px; width: 100%; text-align: left; }
+  .nok-summary-title { font-size: 12px; font-weight: 600; color: var(--red); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+  .nok-item { font-size: 13px; color: var(--red); padding: 3px 0; border-bottom: 1px solid #f5c6c2; }
+  .nok-item:last-child { border-bottom: none; }
+  .new-btn { width: 100%; padding: 15px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 16px; font-weight: 500; font-family: 'DM Sans', sans-serif; cursor: pointer; margin-top: 8px; }
+  .other-room-btn { width: 100%; padding: 15px; background: var(--green); border: none; border-radius: var(--radius); color: #fff; font-size: 16px; font-weight: 600; font-family: 'DM Sans', sans-serif; cursor: pointer; margin-top: 4px; }
+
+  .loading-overlay { position: fixed; inset: 0; background: rgba(244,242,238,0.9); display: none; align-items: center; justify-content: center; z-index: 100; flex-direction: column; gap: 12px; }
+  .loading-overlay.active { display: flex; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--green-mid); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 14px; color: var(--text2); }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--text); color: #fff; font-size: 13px; padding: 10px 18px; border-radius: 20px; z-index: 200; transition: transform 0.3s; white-space: nowrap; max-width: 90vw; text-align: center; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loading-text">Načítám…</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- HOME SCREEN -->
+<div class="screen active" id="screen-home">
+  <div style="background: var(--surface); border-bottom: 1px solid var(--border); padding: 20px 20px 18px;">
+    <div class="home-logo">Fermato s.r.o.</div>
+    <div class="home-title">Checklist čistoty</div>
+    <div class="home-date" id="home-date"></div>
+    <div id="cache-notice" style="display:none"><span class="cache-badge">Offline — seznam z mezipaměti</span></div>
+  </div>
+  <div class="home-body">
+    <div class="input-group">
+      <div class="input-label">Kontrolu provádí</div>
+      <select class="input-field" id="vedouci-input">
+        <option value="">— Vyber jméno —</option>
+        <option value="Bronislava Konečková">Bronislava Konečková</option>
+        <option value="Jana Tydlačková">Jana Tydlačková</option>
+        <option value="Kateřina Kočvarová">Kateřina Kočvarová</option>
+        <option value="Žaneta Michlovská">Žaneta Michlovská</option>
+      </select>
+    </div>
+
+    <div style="font-size: 13px; color: var(--text2); margin-top: 4px; margin-bottom: 4px;">Vyber provozovnu:</div>
+
+    <div class="room-cards">
+      <div class="room-card" id="card-pripravna" onclick="startChecklist('pripravna')">
+        <div class="room-card-left">
+          <div class="room-card-name">Přípravna</div>
+          <div class="room-card-desc">Fermentace, pasírování, pasterace</div>
+          <div id="badge-pripravna" style="display:none"><div class="done-badge">Dnes splněno</div></div>
+        </div>
+        <div class="room-card-arrow">›</div>
+      </div>
+      <div class="room-card" id="card-lahvovna" onclick="startChecklist('lahvovna')">
+        <div class="room-card-left">
+          <div class="room-card-name">Lahvovna</div>
+          <div class="room-card-desc">Lahvování zálivek</div>
+          <div id="badge-lahvovna" style="display:none"><div class="done-badge">Dnes splněno</div></div>
+        </div>
+        <div class="room-card-arrow">›</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHECKLIST SCREEN -->
+<div class="screen" id="screen-checklist">
+  <div class="header">
+    <div class="header-top">
+      <button class="back-btn" onclick="goHome()">‹</button>
+      <div>
+        <h1 id="checklist-title">Přípravna</h1>
+      </div>
+    </div>
+    <div class="header-sub" id="checklist-sub"></div>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      <div class="progress-label" id="progress-label">0 / 0</div>
+    </div>
+  </div>
+  <div class="checklist-body" id="checklist-body"></div>
+  <div class="bottom-bar">
+    <div class="note-toggle" onclick="toggleNote()">
+      <span id="note-icon">＋</span> Přidat poznámku / neshodu
+    </div>
+    <textarea class="note-area" id="note-area" rows="2" placeholder="Popis neshody nebo poznámka…"></textarea>
+    <button class="submit-btn" id="submit-btn" onclick="submitChecklist()" disabled>Uložit záznam</button>
+  </div>
+</div>
+
+<!-- SUCCESS SCREEN -->
+<div class="screen" id="screen-success">
+  <div class="success-body">
+    <div class="success-icon">✓</div>
+    <div class="success-title">Záznam uložen</div>
+    <div class="success-sub">Checklist byl úspěšně odeslán do Google Sheets.</div>
+    <div class="success-meta" id="success-meta"></div>
+    <div class="nok-summary" id="nok-summary" style="display:none">
+      <div class="nok-summary-title">Neshody k řešení</div>
+      <div id="nok-list"></div>
+    </div>
+    <button class="other-room-btn" id="other-room-btn" onclick="goOtherRoom()" style="display:none"></button>
+    <button class="new-btn" onclick="goHome()">Zpět na výběr provozovny</button>
+  </div>
+</div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyWcsXJ71dh1BTZ00qDAe-gHF03Wru0VJmy8qDIjEQxN1P471kSoOfgJ0H8oV2cpf2e/exec';
+
+const ROOM_META = {
+  pripravna: { name: 'Přípravna', desc: 'Fermentace, pasírování, pasterace' },
+  lahvovna:  { name: 'Lahvovna',  desc: 'Lahvování zálivek' }
+};
+
+let CHECKLISTS = {};
+let currentRoom = null;
+let itemStates = {};
+
+function formatDate(d) {
+  return d.toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+function formatDateShort(d) {
+  return d.toLocaleDateString('cs-CZ');
+}
+function formatTime(d) {
+  return d.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+}
+
+document.getElementById('home-date').textContent = formatDate(new Date());
+
+const savedName = localStorage.getItem('fermato-vedouci');
+if (savedName) {
+  const sel = document.getElementById('vedouci-input');
+  for (let i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].value === savedName) { sel.selectedIndex = i; break; }
+  }
+}
+
+function buildChecklists(rows) {
+  const result = {
+    pripravna: { name: ROOM_META.pripravna.name, desc: ROOM_META.pripravna.desc, sections: [] },
+    lahvovna:  { name: ROOM_META.lahvovna.name,  desc: ROOM_META.lahvovna.desc,  sections: [] }
+  };
+  rows.forEach(r => {
+    const room = (r.room || '').trim();
+    const sec  = (r.section || '').trim();
+    const item = (r.item || '').trim();
+    if (!result[room] || !item) return;
+    let s = result[room].sections.find(x => x.title === sec);
+    if (!s) { s = { title: sec, items: [] }; result[room].sections.push(s); }
+    s.items.push(item);
+  });
+  return result;
+}
+
+function showLoading(msg) {
+  document.getElementById('loading-text').textContent = msg || 'Načítám…';
+  document.getElementById('loading').classList.add('active');
+}
+function hideLoading() {
+  document.getElementById('loading').classList.remove('active');
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+async function loadItems() {
+  showLoading('Načítám položky ze Sheets…');
+  try {
+    const res = await fetch(SCRIPT_URL + '?action=getItems', { cache: 'no-store' });
+    const data = await res.json();
+    if (data.result === 'ok' && data.items && data.items.length > 0) {
+      CHECKLISTS = buildChecklists(data.items);
+      localStorage.setItem('fermato-checklist-cache', JSON.stringify(data.items));
+      document.getElementById('cache-notice').style.display = 'none';
+    } else {
+      throw new Error('empty');
+    }
+  } catch(e) {
+    const cache = localStorage.getItem('fermato-checklist-cache');
+    if (cache) {
+      CHECKLISTS = buildChecklists(JSON.parse(cache));
+      document.getElementById('cache-notice').style.display = 'block';
+      showToast('Offline — seznam načten z mezipaměti');
+    } else {
+      showToast('Nepodařilo se načíst položky. Zkontroluj připojení.');
+    }
+  }
+  hideLoading();
+  checkDoneToday();
+}
+
+function checkDoneToday() {
+  const today = formatDateShort(new Date());
+  ['pripravna', 'lahvovna'].forEach(room => {
+    const saved = localStorage.getItem('fermato-done-' + room);
+    const isDone = saved === today;
+    document.getElementById('badge-' + room).style.display = isDone ? 'block' : 'none';
+    document.getElementById('card-' + room).classList.toggle('done', isDone);
+  });
+}
+
+function startChecklist(room) {
+  const vedouci = document.getElementById('vedouci-input').value;
+  if (!vedouci) {
+    document.getElementById('vedouci-input').style.borderColor = '#c0392b';
+    setTimeout(() => document.getElementById('vedouci-input').style.borderColor = '', 1500);
+    return;
+  }
+  if (!CHECKLISTS[room] || !CHECKLISTS[room].sections || CHECKLISTS[room].sections.length === 0) {
+    showToast('Položky nejsou načteny. Zkontroluj připojení.');
+    return;
+  }
+  localStorage.setItem('fermato-vedouci', vedouci);
+  currentRoom = room;
+  itemStates = {};
+  document.getElementById('note-area').value = '';
+  document.getElementById('note-area').classList.remove('open');
+  document.getElementById('note-icon').textContent = '＋';
+  renderChecklist(room);
+  showScreen('screen-checklist');
+}
+
+function renderChecklist(room) {
+  const data = CHECKLISTS[room];
+  document.getElementById('checklist-title').textContent = data.name;
+  document.getElementById('checklist-sub').textContent = data.desc;
+  const body = document.getElementById('checklist-body');
+  body.innerHTML = '';
+
+  data.sections.forEach((sec, si) => {
+    const header = document.createElement('div');
+    header.className = 'section-header';
+    header.textContent = sec.title;
+    body.appendChild(header);
+
+    sec.items.forEach((text, ii) => {
+      const key = si + '-' + ii;
+      itemStates[key] = null;
+
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.id = 'row-' + key;
+
+      const check = document.createElement('div');
+      check.className = 'item-check';
+      check.id = 'check-' + key;
+
+      const textWrap = document.createElement('div');
+      textWrap.className = 'item-text-wrap';
+      const textEl = document.createElement('div');
+      textEl.className = 'item-text';
+      textEl.textContent = text;
+      textWrap.appendChild(textEl);
+
+      const btns = document.createElement('div');
+      btns.className = 'item-status-btns';
+
+      const okBtn = document.createElement('button');
+      okBtn.className = 'st-btn ok';
+      okBtn.textContent = 'OK';
+      okBtn.onclick = (e) => { e.stopPropagation(); setStatus(key, 'ok'); };
+
+      const nokBtn = document.createElement('button');
+      nokBtn.className = 'st-btn nok';
+      nokBtn.textContent = 'NOK';
+      nokBtn.onclick = (e) => { e.stopPropagation(); setStatus(key, 'nok'); };
+
+      btns.appendChild(okBtn);
+      btns.appendChild(nokBtn);
+      row.appendChild(check);
+      row.appendChild(textWrap);
+      row.appendChild(btns);
+      body.appendChild(row);
+    });
+  });
+
+  updateProgress();
+}
+
+function setStatus(key, status) {
+  itemStates[key] = status;
+  const row = document.getElementById('row-' + key);
+  const check = document.getElementById('check-' + key);
+  row.className = 'item-row status-' + status;
+  check.textContent = status === 'ok' ? '✓' : '✗';
+  const btns = row.querySelectorAll('.st-btn');
+  btns[0].classList.toggle('active', status === 'ok');
+  btns[1].classList.toggle('active', status === 'nok');
+  updateProgress();
+}
+
+function updateProgress() {
+  const keys = Object.keys(itemStates);
+  const done = keys.filter(k => itemStates[k] !== null).length;
+  const pct = keys.length ? Math.round((done / keys.length) * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = done + ' / ' + keys.length + ' položek';
+  document.getElementById('submit-btn').disabled = done < keys.length;
+}
+
+function toggleNote() {
+  const area = document.getElementById('note-area');
+  const icon = document.getElementById('note-icon');
+  area.classList.toggle('open');
+  icon.textContent = area.classList.contains('open') ? '−' : '＋';
+}
+
+async function submitChecklist() {
+  const now = new Date();
+  const vedouci = document.getElementById('vedouci-input').value;
+  const poznamka = document.getElementById('note-area').value.trim();
+  const data = CHECKLISTS[currentRoom];
+
+  const items = [];
+  data.sections.forEach((sec, si) => {
+    sec.items.forEach((text, ii) => {
+      const key = si + '-' + ii;
+      items.push({ text: text, status: itemStates[key] === 'ok' ? 'OK' : 'NOK' });
+    });
+  });
+
+  const payload = {
+    room: currentRoom,
+    datum: formatDateShort(now),
+    cas: formatTime(now),
+    vedouci: vedouci,
+    items: items,
+    poznamka: poznamka
+  };
+
+  showLoading('Ukládám do Sheets…');
+
+  try {
+    await fetch(SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    hideLoading();
+    localStorage.setItem('fermato-done-' + currentRoom, formatDateShort(now));
+    showSuccess(payload, items);
+  } catch(e) {
+    hideLoading();
+    showToast('Chyba připojení. Zkontroluj internet a zkus znovu.');
+  }
+}
+
+function showSuccess(payload, items) {
+  const nokItems = items.filter(i => i.status === 'NOK');
+  document.getElementById('success-meta').innerHTML =
+    '<b>' + payload.vedouci + '</b><br>' +
+    payload.datum + ' · ' + payload.cas + '<br>' +
+    CHECKLISTS[currentRoom].name + ' · ' +
+    items.filter(i => i.status === 'OK').length + '× OK, ' + nokItems.length + '× NOK';
+
+  if (nokItems.length > 0) {
+    document.getElementById('nok-list').innerHTML = nokItems.map(i => '<div class="nok-item">· ' + i.text + '</div>').join('');
+    document.getElementById('nok-summary').style.display = 'block';
+  } else {
+    document.getElementById('nok-summary').style.display = 'none';
+  }
+
+  const otherRoom = currentRoom === 'pripravna' ? 'lahvovna' : 'pripravna';
+  const today = formatDateShort(new Date());
+  const otherDone = localStorage.getItem('fermato-done-' + otherRoom) === today;
+  const otherBtn = document.getElementById('other-room-btn');
+  if (!otherDone) {
+    otherBtn.style.display = 'block';
+    otherBtn.textContent = 'Přejít na ' + ROOM_META[otherRoom].name;
+  } else {
+    otherBtn.style.display = 'none';
+  }
+
+  showScreen('screen-success');
+}
+
+function goOtherRoom() {
+  const otherRoom = currentRoom === 'pripravna' ? 'lahvovna' : 'pripravna';
+  startChecklist(otherRoom);
+}
+
+function goHome() {
+  checkDoneToday();
+  showScreen('screen-home');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+loadItems();
+</script>
+</body>
+</html>
